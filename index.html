@@ -73,6 +73,8 @@
   .input-wrap {
     display: flex;
     align-items: center;
+    gap: .15rem;
+    padding: 0 .35rem 0 .6rem;
     border: 1.5px solid var(--border);
     border-radius: 14px;
     background: var(--field);
@@ -84,10 +86,13 @@
     box-shadow: 0 0 0 3px rgba(45,212,191,.14);
   }
 
+  .input-wrap.shake { animation: shake .35s ease; }
+
   #profit {
     flex: 1;
+    min-width: 0;
     width: 100%;
-    padding: .85rem 1rem;
+    padding: .85rem .4rem;
     border: 0;
     outline: 0;
     background: transparent;
@@ -101,11 +106,54 @@
   #profit::placeholder { color: #4b5768; font-weight: 500; }
 
   .suffix {
-    padding: 0 1rem;
+    padding: 0 .4rem 0 .1rem;
     color: var(--muted);
     font-weight: 700;
     font-size: .95rem;
   }
+
+  /* أزرار داخل حقل الإدخال */
+  .field-actions {
+    display: flex;
+    align-items: center;
+    gap: .25rem;
+    flex-shrink: 0;
+  }
+
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: background .16s, color .16s, border-color .16s, transform .1s;
+  }
+
+  .icon-btn svg { width: 17px; height: 17px; }
+
+  .icon-btn:hover {
+    background: #16202b;
+    border-color: #2c3a4c;
+    color: var(--text);
+  }
+
+  .icon-btn:active { transform: scale(.92); }
+
+  .icon-btn:disabled {
+    opacity: .3;
+    cursor: not-allowed;
+    transform: none;
+    background: transparent;
+    border-color: transparent;
+  }
+
+  .icon-btn.paste-btn:hover  { color: var(--accent); border-color: rgba(45,212,191,.4); }
+  .icon-btn.clear-btn:hover  { color: var(--danger); border-color: rgba(248,113,113,.4); }
 
   .presets {
     display: flex;
@@ -188,7 +236,6 @@
 
   .result-sub strong { color: var(--text); font-variant-numeric: tabular-nums; }
 
-  /* ---------- زر النسخ ---------- */
   .copy-btn {
     display: inline-flex;
     align-items: center;
@@ -209,11 +256,7 @@
 
   .copy-btn svg { width: 16px; height: 16px; flex-shrink: 0; }
 
-  .copy-btn:hover {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-
+  .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
   .copy-btn:active { transform: scale(.97); }
 
   .copy-btn:disabled {
@@ -242,9 +285,14 @@
     line-height: 1.8;
     color: var(--muted);
     text-align: center;
+    min-height: 2.6em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
 
   .hint strong { color: var(--accent); }
+  .hint.error-text { color: var(--danger); border-color: rgba(248,113,113,.35); }
 
   .formula {
     margin-top: .9rem;
@@ -256,16 +304,55 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* إشعار عائم (Toast) */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 28px;
+    transform: translate(-50%, 20px);
+    padding: .65rem 1.15rem;
+    border-radius: 12px;
+    background: #1c2733;
+    border: 1px solid #2f3e50;
+    color: var(--text);
+    font-size: .86rem;
+    font-weight: 600;
+    box-shadow: 0 12px 30px rgba(0,0,0,.5);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .22s ease, transform .22s ease;
+    z-index: 999;
+    max-width: calc(100vw - 2rem);
+    text-align: center;
+  }
+
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.success { border-color: rgba(45,212,191,.55); color: var(--accent); }
+  .toast.err     { border-color: rgba(248,113,113,.55); color: var(--danger); }
+
   @keyframes pop {
     from { transform: scale(.94); opacity: .55; }
     to   { transform: scale(1);   opacity: 1; }
   }
 
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-5px); }
+    40% { transform: translateX(5px); }
+    60% { transform: translateX(-3px); }
+    80% { transform: translateX(3px); }
+  }
+
   .pop { animation: pop .24s ease-out; }
 
   @media (prefers-reduced-motion: reduce) {
-    .pop { animation: none; }
+    .pop, .input-wrap.shake { animation: none; }
     * { transition: none !important; }
+  }
+
+  @media (max-width: 360px) {
+    .icon-btn { width: 32px; height: 32px; }
+    .suffix { font-size: .85rem; }
   }
 </style>
 </head>
@@ -279,9 +366,35 @@
 
   <div class="field">
     <label for="profit">نسبة الربح المطلوبة (%)</label>
-    <div class="input-wrap">
+    <div class="input-wrap" id="inputWrap">
       <input id="profit" type="text" inputmode="decimal" autocomplete="off"
-             placeholder="مثال: 20" value="20" aria-describedby="hint" />
+             placeholder="مثال: 20" value="20" aria-describedby="hint" maxlength="8" />
+
+      <div class="field-actions">
+        <!-- زر اللصق -->
+        <button type="button" class="icon-btn paste-btn" id="pasteBtn"
+                title="لصق من الحافظة" aria-label="لصق من الحافظة">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+            <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+          </svg>
+        </button>
+
+        <!-- زر الحذف -->
+        <button type="button" class="icon-btn clear-btn" id="clearBtn"
+                title="حذف المحتوى" aria-label="حذف المحتوى">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 6h18"></path>
+            <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+            <line x1="10" y1="11" x2="10" y2="17"></line>
+            <line x1="14" y1="11" x2="14" y2="17"></line>
+          </svg>
+        </button>
+      </div>
+
       <span class="suffix">%</span>
     </div>
   </div>
@@ -302,7 +415,6 @@
     </div>
     <div class="result-sub">معامل الضرب: <strong id="mult">×1.25</strong></div>
 
-    <!-- زر النسخ -->
     <button type="button" class="copy-btn" id="copyBtn" aria-label="نسخ الناتج">
       <svg class="icon-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor"
            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -322,8 +434,12 @@
   <p class="formula">المعادلة: 100 ÷ (100 − نسبة الربح)</p>
 </main>
 
+<!-- إشعار عائم -->
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
 <script>
   const input      = document.getElementById('profit');
+  const inputWrap  = document.getElementById('inputWrap');
   const pctEl      = document.getElementById('pct');
   const multEl     = document.getElementById('mult');
   const hintEl     = document.getElementById('hint');
@@ -332,13 +448,25 @@
   const presetBtns = [...document.querySelectorAll('#presets button')];
   const copyBtn    = document.getElementById('copyBtn');
   const copyText   = copyBtn.querySelector('.copy-text');
+  const pasteBtn   = document.getElementById('pasteBtn');
+  const clearBtn   = document.getElementById('clearBtn');
+  const toastEl    = document.getElementById('toast');
 
-  /* القيمة الرقمية الحالية القابلة للنسخ (بدون %) */
   let copyValue = '';
 
+  /* ---------- أدوات مساعدة ---------- */
   const fmt = (n) => {
     const r = Math.round(n * 100) / 100;
     return Number.isInteger(r) ? String(r) : String(parseFloat(r.toFixed(2)));
+  };
+
+  /* تحويل الأرقام العربية/الفارسية إلى إنجليزية وتوحيد الفاصلة */
+  const normalizeDigits = (str) => {
+    return str
+      .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+      .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+      .replace(/٫/g, '.')
+      .replace(/,/g, '.');
   };
 
   const animate = () => {
@@ -347,12 +475,32 @@
     resultVal.classList.add('pop');
   };
 
+  const shake = () => {
+    inputWrap.classList.remove('shake');
+    void inputWrap.offsetWidth;
+    inputWrap.classList.add('shake');
+  };
+
+  /* إشعار عائم */
+  let toastTimer = null;
+  const showToast = (msg, type = '') => {
+    clearTimeout(toastTimer);
+    toastEl.textContent = msg;
+    toastEl.className = 'toast show ' + type;
+    toastTimer = setTimeout(() => { toastEl.className = 'toast ' + type; }, 2000);
+  };
+
   const setCopyEnabled = (enabled) => {
     copyBtn.disabled = !enabled;
   };
 
+  const updateClearBtn = () => {
+    clearBtn.disabled = input.value.length === 0;
+  };
+
   const showError = (msg) => {
     resultBox.classList.add('error');
+    hintEl.classList.add('error-text');
     pctEl.textContent  = '—';
     multEl.textContent = '—';
     hintEl.textContent = msg;
@@ -360,12 +508,15 @@
     setCopyEnabled(false);
   };
 
+  /* ---------- الحساب ---------- */
   const update = () => {
-    const raw = input.value.trim().replace('٫', '.').replace(',', '.');
+    const raw = normalizeDigits(input.value.trim());
 
     presetBtns.forEach(btn => {
       btn.classList.toggle('active', raw !== '' && Number(btn.dataset.v) === Number(raw));
     });
+
+    updateClearBtn();
 
     if (raw === '') {
       showError('أدخل نسبة الربح للحصول على النتيجة.');
@@ -382,19 +533,19 @@
     const pct    = n / (100 - n) * 100;
 
     resultBox.classList.remove('error');
+    hintEl.classList.remove('error-text');
     pctEl.textContent  = fmt(pct);
     multEl.textContent = '×' + fmt(factor);
     hintEl.innerHTML =
       `إذا أردت ربح <strong>${fmt(n)}%</strong> فأضف <strong>${fmt(pct)}%</strong> على سعر التكلفة.`;
 
-    /* القيمة للنسخ = النسبة فقط بدون علامة % */
     copyValue = fmt(pct);
     setCopyEnabled(true);
 
     animate();
   };
 
-  /* ---------- النسخ ---------- */
+  /* ---------- النسخ إلى الحافظة ---------- */
   const copyToClipboard = async (text) => {
     try {
       if (navigator.clipboard && window.isSecureContext) {
@@ -403,7 +554,6 @@
       }
     } catch (e) { /* نكمل للطريقة البديلة */ }
 
-    // طريقة بديلة للمتصفحات القديمة أو غير الآمنة
     try {
       const ta = document.createElement('textarea');
       ta.value = text;
@@ -422,24 +572,34 @@
     }
   };
 
+  /* ---------- القراءة من الحافظة ---------- */
+  const readFromClipboard = async () => {
+    try {
+      if (navigator.clipboard && navigator.clipboard.readText && window.isSecureContext) {
+        return await navigator.clipboard.readText();
+      }
+    } catch (e) {
+      return null;
+    }
+    return null;
+  };
+
+  /* ---------- أحداث زر النسخ ---------- */
   let copyTimer = null;
 
   copyBtn.addEventListener('click', async () => {
     if (!copyValue) return;
 
     const ok = await copyToClipboard(copyValue);
+
     if (!ok) {
-      copyText.textContent = 'تعذّر النسخ';
-      copyBtn.classList.add('copied');
-      setTimeout(() => {
-        copyBtn.classList.remove('copied');
-        copyText.textContent = 'نسخ الناتج';
-      }, 1600);
+      showToast('تعذّر النسخ، حاول يدويًا', 'err');
       return;
     }
 
     copyBtn.classList.add('copied');
     copyText.textContent = 'تم النسخ!';
+    showToast('تم نسخ الناتج: ' + copyValue, 'success');
 
     clearTimeout(copyTimer);
     copyTimer = setTimeout(() => {
@@ -448,7 +608,65 @@
     }, 1500);
   });
 
+  /* ---------- زر اللصق ---------- */
+  pasteBtn.addEventListener('click', async () => {
+    const text = await readFromClipboard();
+
+    if (text === null || text === undefined) {
+      /* المتصفح لا يدعم القراءة من الحافظة، نُظهر إرشادًا */
+      shake();
+      showToast('متصفحك لا يسمح باللصق التلقائي، استخدم Ctrl+V', 'err');
+      input.focus();
+      return;
+    }
+
+    /* تنظيف النص: أرقام فقط + فاصلة عشرية */
+    const cleaned = normalizeDigits(text.trim()).replace(/[^\d.]/g, '');
+
+    if (!cleaned) {
+      shake();
+      showToast('الحافظة لا تحتوي على رقم صالح', 'err');
+      input.focus();
+      return;
+    }
+
+    input.value = cleaned;
+    update();
+    showToast('تم اللصق: ' + cleaned, 'success');
+    input.focus();
+  });
+
+  /* ---------- زر الحذف ---------- */
+  clearBtn.addEventListener('click', () => {
+    if (input.value === '') return;
+    input.value = '';
+    update();
+    input.focus();
+    showToast('تم الحذف');
+  });
+
+  /* ---------- أحداث الإدخال ---------- */
   input.addEventListener('input', update);
+
+  /* اختصارات لوحة المفاتيح */
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      update();
+      input.blur();
+    }
+    if (e.key === 'Escape') {
+      input.value = '';
+      update();
+    }
+  });
+
+  /* منع إدخال حروف غير مسموحة (تحسين تجربة الكتابة) */
+  input.addEventListener('beforeinput', (e) => {
+    if (e.data && /[^\d.,٠-٩۰-۹٫]/.test(e.data)) {
+      e.preventDefault();
+    }
+  });
 
   presetBtns.forEach(btn => {
     btn.addEventListener('click', () => {
@@ -458,6 +676,7 @@
     });
   });
 
+  /* التشغيل الأولي */
   update();
 </script>
 
